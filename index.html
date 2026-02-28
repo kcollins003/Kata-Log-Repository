@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+  KATA LOG — Single-File PWA
+  ============================================================
+  IMPORTANT: Replace the APPS_SCRIPT_URL constant below with
+  your deployed Google Apps Script Web App URL.
+
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzcNeOwJzRJGHi4kB0vkmCtO2GQSeBBlAmGC1ZO1kC4aHOd9Knl4FTi3rSPicgKlg5Q/exec';
+  ============================================================
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kata Log">
+<meta name="theme-color" content="#000000">
+<title>Kata Log</title>
+
+<!-- Inline PWA Manifest -->
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Kata%20Log%22%2C%22short_name%22%3A%22Kata%20Log%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%2C%22orientation%22%3A%22portrait%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%270%200%20192%20192%2527%253E%253Crect%2520width%3D%2527192%2527%2520height%3D%2527192%2527%2520fill%3D%2527%2523000%2527%252F%253E%253Ctext%2520x%3D%252796%2527%2520y%3D%2527130%2527%2520font-size%3D%2527120%2527%2520text-anchor%3D%2527middle%2527%2520fill%3D%2527%2523fff%2527%2520font-family%3D%2527serif%2527%253EK%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+
+<!-- Apple Touch Icon (inline SVG as data URI) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%23000'/><text x='90' y='125' font-size='110' text-anchor='middle' fill='%23fff' font-family='Georgia,serif'>K</text></svg>">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #000;
+    --bg2: #0a0a0a;
+    --bg3: #111;
+    --bg4: #1a1a1a;
+    --border: #222;
+    --border2: #2e2e2e;
+    --text: #f0f0f0;
+    --text2: #888;
+    --text3: #555;
+    --accent: #e8ff00;
+    --accent2: #b8cc00;
+    --red: #ff3b30;
+    --green: #34c759;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --tab-h: 72px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    height: 100dvh;
+  }
+
+  /* ── STATUS BAR SPACER ── */
+  #status-spacer {
+    height: var(--safe-top);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  /* ── TAB CONTENT ── */
+  #tabs-content {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .tab-panel {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: none;
+    flex-direction: column;
+  }
+  .tab-panel.active { display: flex; }
+
+  /* ── TAB BAR ── */
+  #tab-bar {
+    flex-shrink: 0;
+    height: calc(var(--tab-h) + var(--safe-bottom));
+    background: rgba(0,0,0,0.9);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .tab-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s;
+    min-height: 44px;
+  }
+  .tab-btn.active { color: var(--accent); }
+  .tab-btn svg { width: 22px; height: 22px; }
+
+  /* ── LOG TAB ── */
+  #log-panel {
+    background: var(--bg);
+  }
+
+  #input-area {
+    padding: 16px 16px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #entry-input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 16px;
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color 0.15s;
+    caret-color: var(--accent);
+  }
+  #entry-input:focus { border-color: var(--accent); }
+  #entry-input::placeholder { color: var(--text3); }
+
+  #input-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 8px;
+    letter-spacing: 0.03em;
+  }
+
+  #sync-status {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 4px;
+    min-height: 14px;
+  }
+  #sync-status.pending { color: #ff9500; }
+  #sync-status.ok { color: var(--green); }
+  #sync-status.err { color: var(--red); }
+
+  /* ── LOG ENTRIES ── */
+  #entries-list {
+    flex: 1;
+    padding: 0 0 8px;
+  }
+
+  .date-group-header {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 16px 16px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .entry-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    transition: background 0.15s;
+  }
+  .entry-row:active { background: var(--bg3); }
+
+  .entry-count {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    min-width: 48px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .entry-kata {
+    flex: 1;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .entry-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    flex-shrink: 0;
+  }
+
+  .entry-del {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .entry-del.confirm {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 2;
+  }
+
+  /* ── STATS TAB ── */
+  #stats-panel {
+    background: var(--bg);
+    padding: 0 0 20px;
+  }
+
+  .section-header {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 20px 16px 8px;
+  }
+
+  .stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+  }
+
+  .stats-table th {
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: right;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stats-table th:first-child { text-align: left; }
+
+  .stats-table td {
+    font-size: 13px;
+    color: var(--text);
+    text-align: right;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .stats-table td:first-child {
+    text-align: left;
+    color: var(--text2);
+    font-size: 12px;
+  }
+
+  .stats-table tr.total-row td {
+    background: var(--bg3);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .stats-table tr.total-row td:first-child {
+    color: var(--accent);
+  }
+
+  /* ── TRENDS TAB ── */
+  #trends-panel {
+    background: var(--bg);
+    padding: 0 0 20px;
+  }
+
+  .chart-card {
+    margin: 16px 16px 0;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .chart-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+  }
+
+  .highlights-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 16px 16px 0;
+  }
+
+  .highlight-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .highlight-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .highlight-value {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .highlight-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 4px;
+  }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: calc(var(--tab-h) + var(--safe-bottom) + 16px);
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 12px 20px;
+    border-radius: 24px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 999;
+    pointer-events: none;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  #toast.error { border-color: var(--red); color: var(--red); }
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="status-spacer"></div>
+
+  <div id="tabs-content">
+    <!-- LOG TAB -->
+    <div id="log-panel" class="tab-panel active">
+      <div id="input-area">
+        <input id="entry-input" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="30 Heian Shodan · Bassai Dai x15 · …">
+        <div id="input-hint">count name · name xcount · name count date</div>
+        <div id="sync-status"></div>
+      </div>
+      <div id="entries-list"></div>
+    </div>
+
+    <!-- STATS TAB -->
+    <div id="stats-panel" class="tab-panel">
+      <div class="section-header">Statistics</div>
+      <div id="stats-content"></div>
+    </div>
+
+    <!-- TRENDS TAB -->
+    <div id="trends-panel" class="tab-panel">
+      <div id="trends-content"></div>
+    </div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div id="tab-bar">
+    <button class="tab-btn active" data-tab="log">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+      Log
+    </button>
+    <button class="tab-btn" data-tab="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Stats
+    </button>
+    <button class="tab-btn" data-tab="trends">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+      Trends
+    </button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIGURATION
+// ============================================================
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzcNeOwJzRJGHi4kB0vkmCtO2GQSeBBIAmGC1ZO1kC4aHOd9Knl4FTi3rSPicKlg5Q/exec';
+
+// ============================================================
+// STORAGE KEYS
+// ============================================================
+const LS_ENTRIES  = 'kata_entries';
+const LS_PENDING  = 'kata_pending_sync';
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function toTitleCase(str) {
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).trim();
+}
+
+function getPacificDateStr(date) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(date).replace(/\//g, '-');
+}
+
+function getPacificNow() {
+  return new Date();
+}
+
+function pacificToday() {
+  return getPacificDateStr(getPacificNow());
+}
+
+function pacificYesterday() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return getPacificDateStr(d);
+}
+
+function formatTime(isoStr) {
+  const d = new Date(isoStr);
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric', minute: '2-digit', hour12: true,
+    timeZone: 'America/Los_Angeles'
+  }).format(d);
+}
+
+function formatDateDisplay(dateStr) {
+  const [y, m, day] = dateStr.split('-').map(Number);
+  const d = new Date(y, m - 1, day);
+  const today = pacificToday();
+  const yesterday = pacificYesterday();
+  if (dateStr === today) return 'Today';
+  if (dateStr === yesterday) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+}
+
+function getMonday(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const day = dt.getDay();
+  const diff = (day === 0) ? -6 : 1 - day;
+  dt.setDate(dt.getDate() + diff);
+  return getPacificDateStr(dt);
+}
+
+function addDays(dateStr, n) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + n);
+  return getPacificDateStr(dt);
+}
+
+function datesBetween(start, end) {
+  const days = [];
+  let cur = start;
+  while (cur <= end) {
+    days.push(cur);
+    cur = addDays(cur, 1);
+  }
+  return days;
+}
+
+// ============================================================
+// PARSER
+// ============================================================
+function parseEntry(raw) {
+  const text = raw.trim();
+  if (!text) return null;
+
+  const today = pacificToday();
+  const yesterday = pacificYesterday();
+
+  // Detect date at the end
+  let dateStr = today;
+  let working = text;
+
+  // "yesterday"
+  const yest = working.match(/\byesterday\b/i);
+  if (yest) {
+    dateStr = yesterday;
+    working = working.replace(/\byesterday\b/i, '').trim();
+  }
+
+  // "m/d" or "m/d/yy" or "m/d/yyyy"
+  const mdMatch = working.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*$/);
+  if (mdMatch) {
+    const mo = parseInt(mdMatch[1]);
+    const dy = parseInt(mdMatch[2]);
+    const yr = mdMatch[3]
+      ? (mdMatch[3].length === 2 ? 2000 + parseInt(mdMatch[3]) : parseInt(mdMatch[3]))
+      : new Date().getFullYear();
+    dateStr = `${yr}-${String(mo).padStart(2,'0')}-${String(dy).padStart(2,'0')}`;
+    working = working.slice(0, mdMatch.index).trim();
+  }
+
+  // "YYYY-MM-DD" at end
+  const isoMatch = working.match(/\b(\d{4}-\d{2}-\d{2})\s*$/);
+  if (isoMatch) {
+    dateStr = isoMatch[1];
+    working = working.slice(0, isoMatch.index).trim();
+  }
+
+  let count = null;
+  let kataName = null;
+
+  // Pattern 1: leading number — "30 Heian Shodan"
+  const leadNum = working.match(/^(\d+)\s+(.+)$/);
+  if (leadNum) {
+    count = parseInt(leadNum[1]);
+    kataName = leadNum[2];
+  }
+
+  // Pattern 2: "name x15" or "name X15"
+  if (!kataName) {
+    const xCount = working.match(/^(.+?)\s+[xX](\d+)$/);
+    if (xCount) {
+      kataName = xCount[1];
+      count = parseInt(xCount[2]);
+    }
+  }
+
+  // Pattern 3: trailing number — "Heian Shodan 30"
+  if (!kataName) {
+    const trailNum = working.match(/^(.+?)\s+(\d+)$/);
+    if (trailNum) {
+      kataName = trailNum[1];
+      count = parseInt(trailNum[2]);
+    }
+  }
+
+  if (!kataName || !count || count <= 0 || count > 9999) return null;
+
+  kataName = toTitleCase(kataName.replace(/\s+/g, ' '));
+  if (!kataName || kataName.length < 2) return null;
+
+  return {
+    id: uuid(),
+    date: dateStr,
+    kata: kataName,
+    count,
+    timestamp: new Date().toISOString()
+  };
+}
+
+// ============================================================
+// LOCAL STORAGE
+// ============================================================
+function loadEntries() {
+  try { return JSON.parse(localStorage.getItem(LS_ENTRIES) || '[]'); } catch { return []; }
+}
+
+function saveEntries(entries) {
+  localStorage.setItem(LS_ENTRIES, JSON.stringify(entries));
+}
+
+function loadPending() {
+  try { return JSON.parse(localStorage.getItem(LS_PENDING) || '[]'); } catch { return []; }
+}
+
+function savePending(pending) {
+  localStorage.setItem(LS_PENDING, JSON.stringify(pending));
+}
+
+// ============================================================
+// SYNC — GOOGLE SHEETS
+// ============================================================
+async function syncToSheets(entry) {
+  const payload = { action: 'add', ...entry, syncId: entry.id };
+  try {
+    const r = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'text/plain' }
+    });
+    const data = await r.json();
+    return data.status === 'ok';
+  } catch {
+    return false;
+  }
+}
+
+async function deleteFromSheets(syncId) {
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'delete', syncId }),
+      headers: { 'Content-Type': 'text/plain' }
+    });
+  } catch {}
+}
+
+async function fetchFromSheets() {
+  try {
+    const r = await fetch(APPS_SCRIPT_URL + '?action=all', { cache: 'no-store' });
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+async function retryPending() {
+  let pending = loadPending();
+  if (!pending.length) return;
+  const stillPending = [];
+  for (const entry of pending) {
+    const ok = await syncToSheets(entry);
+    if (!ok) stillPending.push(entry);
+  }
+  savePending(stillPending);
+  updateSyncStatus();
+}
+
+async function reconcileWithSheets() {
+  setSyncStatus('syncing');
+  const remote = await fetchFromSheets();
+  if (!remote) { setSyncStatus('offline'); return; }
+
+  // Build map from remote
+  const remoteMap = {};
+  for (const r of remote) {
+    if (r.syncId) remoteMap[r.syncId] = r;
+  }
+
+  // Merge: remote is source of truth
+  const local = loadEntries();
+  const localMap = {};
+  for (const e of local) localMap[e.id] = e;
+
+  // Add remote entries not in local
+  let merged = [...local];
+  for (const [sid, re] of Object.entries(remoteMap)) {
+    if (!localMap[sid]) {
+      merged.push({
+        id: sid,
+        date: re.date,
+        kata: re.kata,
+        count: parseInt(re.count),
+        timestamp: re.timestamp || new Date().toISOString()
+      });
+    }
+  }
+
+  saveEntries(merged);
+  setSyncStatus('ok');
+  renderLog();
+  renderStats();
+  renderTrends();
+}
+
+function setSyncStatus(state) {
+  const el = document.getElementById('sync-status');
+  if (state === 'syncing') { el.textContent = '↻ syncing…'; el.className = 'pending'; }
+  else if (state === 'ok') { el.textContent = '✓ synced'; el.className = 'ok'; setTimeout(() => { el.textContent = ''; el.className = ''; }, 3000); }
+  else if (state === 'offline') { el.textContent = '⚠ offline — will sync later'; el.className = 'err'; }
+}
+
+function updateSyncStatus() {
+  const pending = loadPending();
+  const el = document.getElementById('sync-status');
+  if (pending.length) { el.textContent = `${pending.length} pending sync`; el.className = 'pending'; }
+}
+
+// ============================================================
+// ENTRY CRUD
+// ============================================================
+async function addEntry(entry) {
+  const entries = loadEntries();
+  entries.unshift(entry);
+  saveEntries(entries);
+  renderLog();
+  renderStats();
+  renderTrends();
+
+  const ok = await syncToSheets(entry);
+  if (!ok) {
+    const pending = loadPending();
+    pending.push(entry);
+    savePending(pending);
+    setSyncStatus('offline');
+  } else {
+    setSyncStatus('ok');
+  }
+}
+
+function deleteEntry(id) {
+  let entries = loadEntries();
+  const entry = entries.find(e => e.id === id);
+  entries = entries.filter(e => e.id !== id);
+  saveEntries(entries);
+  renderLog();
+  renderStats();
+  renderTrends();
+  if (entry) deleteFromSheets(entry.id);
+}
+
+// ============================================================
+// STATISTICS ENGINE
+// ============================================================
+function computeStats(entries) {
+  const today = pacificToday();
+  const todayD = new Date(today);
+  const weekStart = getMonday(today);
+  const monthStart = today.slice(0, 7) + '-01';
+  const yearStart = today.slice(0, 4) + '-01-01';
+
+  // Days in the last 7 and 30
+  const d7 = addDays(today, -6);
+  const d30 = addDays(today, -29);
+
+  // Group by kata
+  const katas = {};
+  const daySet = new Set();
+  const dayMap = {};
+
+  for (const e of entries) {
+    if (!katas[e.kata]) katas[e.kata] = { today: 0, week: 0, month: 0, year: 0, lifetime: 0 };
+    const k = katas[e.kata];
+    k.lifetime += e.count;
+    if (e.date >= yearStart) k.year += e.count;
+    if (e.date >= monthStart) k.month += e.count;
+    if (e.date >= weekStart) k.week += e.count;
+    if (e.date === today) k.today += e.count;
+    daySet.add(e.date);
+    dayMap[e.date] = (dayMap[e.date] || 0) + e.count;
+  }
+
+  const activeDays = daySet.size;
+
+  // Totals
+  const tot = { today: 0, week: 0, month: 0, year: 0, lifetime: 0 };
+  for (const k of Object.values(katas)) {
+    tot.today += k.today;
+    tot.week += k.week;
+    tot.month += k.month;
+    tot.year += k.year;
+    tot.lifetime += k.lifetime;
+  }
+
+  // Daily avg
+  const dailyAvg = activeDays > 0 ? (tot.lifetime / activeDays) : 0;
+
+  // 7-day rolling avg
+  let sum7 = 0;
+  for (let i = 0; i < 7; i++) sum7 += (dayMap[addDays(today, -i)] || 0);
+  const avg7 = sum7 / 7;
+
+  // 30-day rolling avg
+  let sum30 = 0;
+  for (let i = 0; i < 30; i++) sum30 += (dayMap[addDays(today, -i)] || 0);
+  const avg30 = sum30 / 30;
+
+  // Per-kata rolling avgs
+  const kataRolling = {};
+  for (const kata of Object.keys(katas)) {
+    const kDayMap = {};
+    for (const e of entries.filter(e => e.kata === kata)) {
+      kDayMap[e.date] = (kDayMap[e.date] || 0) + e.count;
+    }
+    const kDays = Object.keys(kDayMap).length;
+    let ks7 = 0, ks30 = 0;
+    for (let i = 0; i < 7; i++) ks7 += (kDayMap[addDays(today, -i)] || 0);
+    for (let i = 0; i < 30; i++) ks30 += (kDayMap[addDays(today, -i)] || 0);
+    const kLifetime = katas[kata].lifetime;
+    kataRolling[kata] = {
+      dailyAvg: kDays > 0 ? kLifetime / kDays : 0,
+      avg7: ks7 / 7,
+      avg30: ks30 / 30
+    };
+  }
+
+  return { katas, tot, activeDays, dailyAvg, avg7, avg30, kataRolling, dayMap };
+}
+
+function computeTrendData(entries) {
+  const today = pacificToday();
+  const dayMap = {};
+  for (const e of entries) dayMap[e.date] = (dayMap[e.date] || 0) + e.count;
+
+  // 14-day bar
+  const bar14days = [], bar14vals = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = addDays(today, -i);
+    bar14days.push(d.slice(5)); // MM-DD
+    bar14vals.push(dayMap[d] || 0);
+  }
+
+  // 30-day rolling avg line
+  const line30days = [], line30vals = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = addDays(today, -i);
+    line30days.push(d.slice(5));
+    let sum = 0;
+    for (let j = 0; j < 7; j++) sum += (dayMap[addDays(d, -j)] || 0);
+    line30vals.push(+(sum / 7).toFixed(1));
+  }
+
+  // 8-week bar
+  const monday = getMonday(today);
+  const week8days = [], week8vals = [];
+  for (let w = 7; w >= 0; w--) {
+    const wStart = addDays(monday, -w * 7);
+    const wEnd = addDays(wStart, 6);
+    let total = 0;
+    for (const d of datesBetween(wStart, wEnd)) total += (dayMap[d] || 0);
+    const wLabel = wStart.slice(5);
+    week8days.push(wLabel);
+    week8vals.push(total);
+  }
+
+  // Best day
+  let bestDay = '', bestCount = 0;
+  for (const [d, c] of Object.entries(dayMap)) {
+    if (c > bestCount) { bestCount = c; bestDay = d; }
+  }
+
+  // Active days
+  const activeDays = Object.keys(dayMap).length;
+
+  // Streak
+  let streak = 0;
+  let check = today;
+  if (!dayMap[check]) check = pacificYesterday();
+  if (!dayMap[check]) { streak = 0; }
+  else {
+    while (dayMap[check]) {
+      streak++;
+      check = addDays(check, -1);
+    }
+  }
+
+  return { bar14days, bar14vals, line30days, line30vals, week8days, week8vals, bestDay, bestCount, activeDays, streak };
+}
+
+// ============================================================
+// RENDER — LOG
+// ============================================================
+const deleteConfirm = {};
+
+function renderLog() {
+  const entries = loadEntries();
+  const container = document.getElementById('entries-list');
+  if (!entries.length) {
+    container.innerHTML = '<div class="empty-state">No entries yet.<br>Start logging above.</div>';
+    return;
+  }
+
+  // Last 30 days
+  const cutoff = addDays(pacificToday(), -29);
+  const recent = entries.filter(e => e.date >= cutoff);
+
+  if (!recent.length) {
+    container.innerHTML = '<div class="empty-state">No entries in the last 30 days.</div>';
+    return;
+  }
+
+  // Group by date
+  const groups = {};
+  for (const e of recent) {
+    if (!groups[e.date]) groups[e.date] = [];
+    groups[e.date].push(e);
+  }
+
+  const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+  let html = '';
+
+  for (const date of dates) {
+    html += `<div class="date-group-header">${formatDateDisplay(date)}</div>`;
+    for (const e of groups[date]) {
+      const isConf = deleteConfirm[e.id];
+      html += `
+        <div class="entry-row" data-id="${e.id}">
+          <span class="entry-count">${e.count}</span>
+          <span class="entry-kata">${escHtml(e.kata)}</span>
+          <span class="entry-time">${formatTime(e.timestamp)}</span>
+          <button class="entry-del${isConf ? ' confirm' : ''}" data-id="${e.id}" aria-label="Delete">
+            ${isConf ? '✓' : '×'}
+          </button>
+        </div>`;
+    }
+  }
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('.entry-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = btn.dataset.id;
+      if (deleteConfirm[id]) {
+        delete deleteConfirm[id];
+        deleteEntry(id);
+      } else {
+        deleteConfirm[id] = true;
+        renderLog();
+        setTimeout(() => {
+          delete deleteConfirm[id];
+          if (document.querySelector(`[data-id="${id}"] .entry-del`)) renderLog();
+        }, 3000);
+      }
+    });
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ============================================================
+// RENDER — STATS
+// ============================================================
+function renderStats() {
+  const entries = loadEntries();
+  const { katas, tot, activeDays, dailyAvg, avg7, avg30, kataRolling } = computeStats(entries);
+
+  const fmt = n => n === 0 ? '—' : n.toLocaleString();
+  const fmtF = n => n === 0 ? '—' : n.toFixed(1);
+
+  const kataList = Object.keys(katas).sort();
+
+  let html = `
+  <div style="overflow-x:auto">
+  <table class="stats-table">
+    <thead><tr>
+      <th>Kata</th>
+      <th>Today</th>
+      <th>Week</th>
+      <th>Month</th>
+      <th>Year</th>
+      <th>Lifetime</th>
+      <th>Day Avg</th>
+      <th>7d Avg</th>
+      <th>30d Avg</th>
+    </tr></thead>
+    <tbody>`;
+
+  for (const kata of kataList) {
+    const k = katas[kata];
+    const r = kataRolling[kata];
+    html += `<tr>
+      <td>${escHtml(kata)}</td>
+      <td>${fmt(k.today)}</td>
+      <td>${fmt(k.week)}</td>
+      <td>${fmt(k.month)}</td>
+      <td>${fmt(k.year)}</td>
+      <td>${fmt(k.lifetime)}</td>
+      <td>${fmtF(r.dailyAvg)}</td>
+      <td>${fmtF(r.avg7)}</td>
+      <td>${fmtF(r.avg30)}</td>
+    </tr>`;
+  }
+
+  html += `<tr class="total-row">
+    <td>ALL</td>
+    <td>${fmt(tot.today)}</td>
+    <td>${fmt(tot.week)}</td>
+    <td>${fmt(tot.month)}</td>
+    <td>${fmt(tot.year)}</td>
+    <td>${fmt(tot.lifetime)}</td>
+    <td>${fmtF(dailyAvg)}</td>
+    <td>${fmtF(avg7)}</td>
+    <td>${fmtF(avg30)}</td>
+  </tr>`;
+
+  html += `</tbody></table></div>
+  <div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:12px 16px;">
+    Active training days: ${activeDays}
+  </div>`;
+
+  document.getElementById('stats-content').innerHTML = html;
+}
+
+// ============================================================
+// RENDER — TRENDS
+// ============================================================
+let chartInstances = {};
+
+function destroyChart(key) {
+  if (chartInstances[key]) {
+    chartInstances[key].destroy();
+    delete chartInstances[key];
+  }
+}
+
+function renderTrends() {
+  const entries = loadEntries();
+  const {
+    bar14days, bar14vals,
+    line30days, line30vals,
+    week8days, week8vals,
+    bestDay, bestCount, activeDays, streak
+  } = computeTrendData(entries);
+
+  const accent = '#e8ff00';
+  const accentDim = 'rgba(232,255,0,0.15)';
+  const gridColor = 'rgba(255,255,255,0.05)';
+  const tickColor = '#555';
+
+  const baseChartOpts = (yLabel) => ({
+    responsive: true,
+    maintainAspectRatio: true,
+    animation: { duration: 400 },
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#111', titleColor: '#888', bodyColor: '#fff', borderColor: '#333', borderWidth: 1 } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 9 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 9 } }, beginAtZero: true }
+    }
+  });
+
+  document.getElementById('trends-content').innerHTML = `
+    <div class="highlights-grid">
+      <div class="highlight-card">
+        <div class="highlight-label">Best Day</div>
+        <div class="highlight-value">${bestCount || '—'}</div>
+        <div class="highlight-sub">${bestDay ? formatDateDisplay(bestDay) : 'No data'}</div>
+      </div>
+      <div class="highlight-card">
+        <div class="highlight-label">Active Days</div>
+        <div class="highlight-value">${activeDays}</div>
+        <div class="highlight-sub">Total training days</div>
+      </div>
+      <div class="highlight-card">
+        <div class="highlight-label">Streak</div>
+        <div class="highlight-value">${streak}</div>
+        <div class="highlight-sub">Day${streak !== 1 ? 's' : ''} in a row</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">14-Day Daily Count</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="chart-14day"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">7-Day Rolling Average (30 Days)</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="chart-rolling"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">8-Week Weekly Total</div>
+      <div class="chart-wrap" style="height:160px">
+        <canvas id="chart-8week"></canvas>
+      </div>
+    </div>
+  `;
+
+  // 14-day bar
+  destroyChart('14day');
+  chartInstances['14day'] = new Chart(document.getElementById('chart-14day'), {
+    type: 'bar',
+    data: {
+      labels: bar14days,
+      datasets: [{ data: bar14vals, backgroundColor: accent, borderRadius: 3 }]
+    },
+    options: baseChartOpts()
+  });
+
+  // 30-day rolling line
+  destroyChart('rolling');
+  chartInstances['rolling'] = new Chart(document.getElementById('chart-rolling'), {
+    type: 'line',
+    data: {
+      labels: line30days,
+      datasets: [{
+        data: line30vals,
+        borderColor: accent,
+        backgroundColor: accentDim,
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: baseChartOpts()
+  });
+
+  // 8-week bar
+  destroyChart('8week');
+  chartInstances['8week'] = new Chart(document.getElementById('chart-8week'), {
+    type: 'bar',
+    data: {
+      labels: week8days,
+      datasets: [{ data: week8vals, backgroundColor: accent, borderRadius: 3 }]
+    },
+    options: baseChartOpts()
+  });
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+let toastTimer;
+function showToast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 2500);
+}
+
+// ============================================================
+// INPUT HANDLER
+// ============================================================
+document.getElementById('entry-input').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter') return;
+  const val = e.target.value.trim();
+  if (!val) return;
+
+  const entry = parseEntry(val);
+  if (!entry) {
+    showToast('Could not parse entry. Try: "30 Heian Shodan"', 'error');
+    return;
+  }
+
+  e.target.value = '';
+  await addEntry(entry);
+  showToast(`+${entry.count} ${entry.kata}`, 'success');
+});
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+let currentTab = 'log';
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    if (tab === currentTab) return;
+    currentTab = tab;
+
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tab + '-panel'));
+
+    if (tab === 'stats') renderStats();
+    if (tab === 'trends') renderTrends();
+  });
+});
+
+// ============================================================
+// SERVICE WORKER
+// ============================================================
+const SW_SRC = `
+const CACHE = 'kata-log-v1';
+self.addEventListener('install', e => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(clients.claim());
+});
+self.addEventListener('fetch', e => {
+  if (e.request.url.includes('script.google.com')) return;
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+      if (res.ok && e.request.method === 'GET') {
+        const clone = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, clone));
+      }
+      return res;
+    }).catch(() => caches.match(e.request)))
+  );
+});
+`;
+
+if ('serviceWorker' in navigator) {
+  const blob = new Blob([SW_SRC], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  renderLog();
+  renderStats();
+  updateSyncStatus();
+  await retryPending();
+  reconcileWithSheets();
+}
+
+init();
+</script>
+</body>
+</html>
